@@ -11165,13 +11165,13 @@ public:
     // directly replace current op with aten.index_put.hacked_twin
     if (llvm::all_of(indices, isTensor)) {
       // By default, we regard the first index type as the list element type.
-      auto indexElemType = cast<BaseTensorType>(indices[0].getType())
-                               .getWithSizesAndDtype(std::nullopt, nullptr);
+      auto indexType = cast<BaseTensorType>(indices[0].getType());
       auto newIndex = rewriter.create<PrimListConstructOp>(
-          loc, Torch::ListType::get(indexElemType), indices);
-      rewriter.replaceOpWithNewOp<AtenIndexPutHackedTwinOp>(
+          loc, Torch::ListType::get(indexType), indices);
+      auto a = rewriter.replaceOpWithNewOp<AtenIndexPutHackedTwinOp>(
           op, op.getType(), input, newIndex, op.getValues(),
           op.getAccumulate());
+      a.dump();
       return success();
     }
 

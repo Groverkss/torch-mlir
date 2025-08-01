@@ -89,6 +89,7 @@ convertTorchScatterIndexAndSrcToTMScatterIndexAndSrc(PatternRewriter &rewriter,
   // Store location for insertions
   Location loc = src.getLoc();
 
+  Type indicesElType = getElementTypeOrSelf(indices);
   Value indexSize = getTensorSize(rewriter, loc, indices);
   indexSize = castIntToIndex(rewriter, loc, indexSize);
   SmallVector<Value> indexShape = getTensorSizes(rewriter, loc, indices);
@@ -97,7 +98,7 @@ convertTorchScatterIndexAndSrcToTMScatterIndexAndSrc(PatternRewriter &rewriter,
   // We flatten the `src` values from (i, j, k, ...) -> (i * j * k * ...)
   SmallVector<Value> indSliceShape({indexSize, cstOne});
   Value indSlice =
-      createZeroInitTensor(rewriter, loc, indSliceShape, rewriter.getI32Type());
+      createZeroInitTensor(rewriter, loc, indSliceShape, indicesElType);
 
   // New output shape will be equal to the product of the dimensions of the
   // updates
@@ -142,13 +143,13 @@ convertTorchScatterIndexAndSrcToTMScatterIndexAndSrc(PatternRewriter &rewriter,
                 SmallVector<Value> yieldVals;
                 for (Value v : indexValues) {
                   Value scalar = castIndexToInt64(b, loc, v);
-                  yieldVals.push_back(b.create<arith::TruncIOp>(
-                      loc, rewriter.getI32Type(), scalar));
+                  yieldVals.push_back(convertScalarToDtype(
+                      rewriter, loc, scalar, indicesElType));
                 }
                 // Replace the original index with the index specified
                 // by the scatter.
                 yieldVals[dim] = convertScalarToDtype(
-                    rewriter, loc, extractIndexValue, rewriter.getI32Type());
+                    rewriter, loc, extractIndexValue, indicesElType);
                 yieldVals.push_back(extractSrcValue);
                 b.create<linalg::YieldOp>(loc, yieldVals);
               })
